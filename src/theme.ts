@@ -1,0 +1,16 @@
+export const palette = {
+  canvas: "#0d1410",
+  sun: "#5b331d",
+  forest: "#16392d",
+  clay: "#d06a24",
+  berry: "#9c4a37",
+  ink: "#edf3ec",
+  muted: "#9cb2a2",
+  line: "#274235",
+  card: "#131d18",
+  mint: "#1f4e3c",
+  rose: "#4e2e23",
+  shadow: "#050806",
+  cardElevated: "#1a261f",
+  textOnAccent: "#fff3e8",
+};

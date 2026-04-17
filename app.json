@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Gluten-Free Tracker",
+    "slug": "gluten-free-tax-tracker",
+    "scheme": "glutenfreetracker",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#f7f1e6"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {},
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-dev-client",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Gluten-Free Tracker to access your photos so you can upload grocery receipts."
+        }
+      ]
+    ]
+  }
+}
