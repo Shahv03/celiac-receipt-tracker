@@ -70,7 +70,9 @@ const receiptTemplates: ReceiptTemplate[] = [
 
 export async function createReceiptFromImage(
   imageUri: string,
-  source: ReceiptSource
+  source: ReceiptSource,
+  imageWidth: number,
+  imageHeight: number
 ): Promise<ReceiptRecord> {
   await wait(source === "camera" ? 900 : 650);
 
@@ -80,6 +82,8 @@ export async function createReceiptFromImage(
     merchantName: template.merchantName,
     purchaseDate: template.purchaseDate,
     imageUri,
+    imageWidth,
+    imageHeight,
     source,
     status: "needs_review",
     reviewVersion: 1,

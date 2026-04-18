@@ -16,7 +16,6 @@ import {
   ReceiptDetailScreen,
   ReportsScreen,
   SettingsScreen,
-  UploadScreen,
 } from "./src/components/Screens";
 import {
   createReceiptFromImage,
@@ -37,6 +36,7 @@ export default function App() {
   const [state, setState] = useState<AppState>(initialState);
   const [activeScreen, setActiveScreen] = useState<ScreenName>("dashboard");
   const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -80,6 +80,7 @@ export default function App() {
   const navigateToReceipt = (receiptId: string) => {
     setSelectedReceiptId(receiptId);
     setActiveScreen("receipt");
+    setIsMenuOpen(false);
   };
 
   const handleImportReceipt = async (source: ReceiptSource) => {
@@ -101,12 +102,12 @@ export default function App() {
     const result =
       source === "camera"
         ? await ImagePicker.launchCameraAsync({
-            allowsEditing: true,
+            allowsEditing: false,
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             quality: 0.9,
           })
         : await ImagePicker.launchImageLibraryAsync({
-            allowsEditing: true,
+            allowsEditing: false,
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             quality: 0.9,
           });
@@ -117,7 +118,13 @@ export default function App() {
 
     setIsUploading(true);
     try {
-      const createdReceipt = await createReceiptFromImage(result.assets[0].uri, source);
+      const asset = result.assets[0];
+      const createdReceipt = await createReceiptFromImage(
+        asset.uri,
+        source,
+        asset.width ?? 1080,
+        asset.height ?? 1920
+      );
       setState((currentState) => ({
         ...currentState,
         receipts: [createdReceipt, ...currentState.receipts],
@@ -181,12 +188,22 @@ export default function App() {
       >
         <View style={styles.shell}>
           <View style={styles.header}>
-            <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>Gluten-Free Evidence Tracker</Text>
-              <Text style={styles.title}>Track the extra cost of eating safely.</Text>
-              <Text style={styles.subtitle}>
-                Upload receipts, review gluten-free matches, and keep the evidence organized for tax season.
-              </Text>
+            <View style={styles.topBar}>
+              <View style={styles.headerCopy}>
+                <Text style={styles.eyebrow}>Gluten-Free Evidence Tracker</Text>
+                <Text style={styles.title}>Track the extra cost of eating safely.</Text>
+                <Text style={styles.subtitle}>
+                  Upload receipts, review gluten-free matches, and keep the evidence organized for tax season.
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.menuButton}
+                onPress={() => setIsMenuOpen((current) => !current)}
+              >
+                <View style={styles.menuLine} />
+                <View style={styles.menuLine} />
+                <View style={styles.menuLine} />
+              </TouchableOpacity>
             </View>
             <View style={styles.heroCard}>
               <Text style={styles.heroLabel}>Approved Extra Spend</Text>
@@ -197,12 +214,34 @@ export default function App() {
             </View>
           </View>
 
-          <View style={styles.tabRow}>
-            <TabButton label="Dashboard" active={activeScreen === "dashboard"} onPress={() => setActiveScreen("dashboard")} />
-            <TabButton label="Upload" active={activeScreen === "upload"} onPress={() => setActiveScreen("upload")} />
-            <TabButton label="Reports" active={activeScreen === "reports"} onPress={() => setActiveScreen("reports")} />
-            <TabButton label="Settings" active={activeScreen === "settings"} onPress={() => setActiveScreen("settings")} />
-          </View>
+          {isMenuOpen && (
+            <View style={styles.menuPanel}>
+              <MenuButton
+                label="Dashboard"
+                active={activeScreen === "dashboard"}
+                onPress={() => {
+                  setActiveScreen("dashboard");
+                  setIsMenuOpen(false);
+                }}
+              />
+              <MenuButton
+                label="Reports"
+                active={activeScreen === "reports"}
+                onPress={() => {
+                  setActiveScreen("reports");
+                  setIsMenuOpen(false);
+                }}
+              />
+              <MenuButton
+                label="Settings"
+                active={activeScreen === "settings"}
+                onPress={() => {
+                  setActiveScreen("settings");
+                  setIsMenuOpen(false);
+                }}
+              />
+            </View>
+          )}
 
           <ScrollView contentContainerStyle={styles.content}>
             {activeScreen === "dashboard" && (
@@ -212,14 +251,6 @@ export default function App() {
                 onUploadFromLibrary={() => void handleImportReceipt("library")}
                 onTakePhoto={() => void handleImportReceipt("camera")}
                 isUploading={isUploading}
-              />
-            )}
-            {activeScreen === "upload" && (
-              <UploadScreen
-                isUploading={isUploading}
-                onPickReceipt={() => void handleImportReceipt("library")}
-                onTakePhoto={() => void handleImportReceipt("camera")}
-                receiptCount={state.receipts.length}
               />
             )}
             {activeScreen === "receipt" && selectedReceipt && (
@@ -251,7 +282,7 @@ export default function App() {
   );
 }
 
-function TabButton({
+function MenuButton({
   active,
   label,
   onPress,
@@ -261,8 +292,8 @@ function TabButton({
   onPress: () => void;
 }) {
   return (
-    <TouchableOpacity onPress={onPress} style={[styles.tabButton, active && styles.tabButtonActive]}>
-      <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
+    <TouchableOpacity onPress={onPress} style={[styles.menuItem, active && styles.menuItemActive]}>
+      <Text style={[styles.menuItemText, active && styles.menuItemTextActive]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -283,8 +314,32 @@ const styles = StyleSheet.create({
   header: {
     gap: 18,
   },
+  topBar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 16,
+  },
   headerCopy: {
     gap: 8,
+    flex: 1,
+  },
+  menuButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: palette.cardElevated,
+    borderWidth: 1,
+    borderColor: palette.line,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+  menuLine: {
+    width: 20,
+    height: 2,
+    borderRadius: 999,
+    backgroundColor: "#ffb06f",
   },
   eyebrow: {
     color: "#9dcf8f",
@@ -333,28 +388,29 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 14,
   },
-  tabRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 22,
-  },
-  tabButton: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: "#17241d",
+  menuPanel: {
+    marginTop: 18,
+    backgroundColor: palette.cardElevated,
+    borderRadius: 24,
+    padding: 10,
     borderWidth: 1,
-    borderColor: "#22362b",
+    borderColor: palette.line,
+    gap: 8,
   },
-  tabButtonActive: {
+  menuItem: {
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: "#121714",
+  },
+  menuItemActive: {
     backgroundColor: palette.clay,
   },
-  tabText: {
+  menuItemText: {
     color: palette.ink,
     fontWeight: "600",
   },
-  tabTextActive: {
+  menuItemTextActive: {
     color: "#fffaf1",
   },
   content: {

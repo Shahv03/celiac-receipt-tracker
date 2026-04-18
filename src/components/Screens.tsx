@@ -36,6 +36,16 @@ export function DashboardScreen({
       </View>
 
       <View style={styles.panel}>
+        <Text style={styles.sectionEyebrow}>Accuracy tips</Text>
+        <Text style={styles.bodyText}>
+          For the best scan, include the store name, purchase date, SKU or item numbers, product lines, and totals. Full screenshots are better than cropped images because they help us validate the store and receipt structure.
+        </Text>
+        <Text style={styles.checklistItem}>Include the top header with the store name and date.</Text>
+        <Text style={styles.checklistItem}>Keep the item lines and SKU numbers visible.</Text>
+        <Text style={styles.checklistItem}>Include the bottom totals when possible.</Text>
+      </View>
+
+      <View style={styles.panel}>
         <Text style={styles.sectionTitle}>Recent receipts</Text>
         {receipts.length === 0 ? (
           <Text style={styles.bodyText}>No receipts yet. Import a screenshot or use the camera to begin your evidence trail.</Text>
@@ -79,6 +89,11 @@ export function UploadScreen({
         <Text style={styles.bodyText}>
           Screenshots usually preserve SKU numbers best. Camera mode is here for paper receipts, with the review screen making you verify the SKU-based matches before they count.
         </Text>
+        <View style={styles.evidencePanel}>
+          <EvidenceLine label="Include on the receipt" value="Store name, date, SKU or item numbers, line items, and totals." />
+          <EvidenceLine label="Best upload" value="A full screenshot that is not cropped or edited." />
+          <EvidenceLine label="For camera photos" value="Lay the receipt flat, avoid shadows, and make sure the top and bottom are both visible." />
+        </View>
         <View style={styles.actionColumn}>
           <TouchableOpacity style={styles.primaryButton} onPress={onPickReceipt}>
             <Text style={styles.primaryButtonText}>{isUploading ? "Processing screenshot..." : "Upload Screenshot"}</Text>
@@ -133,7 +148,16 @@ export function ReceiptDetailScreen({
         </View>
       </View>
 
-      {receipt.imageUri ? <Image source={{ uri: receipt.imageUri }} style={styles.receiptImage} /> : null}
+      {receipt.imageUri ? (
+        <Image
+          source={{ uri: receipt.imageUri }}
+          style={[
+            styles.receiptImage,
+            { aspectRatio: receipt.imageWidth > 0 && receipt.imageHeight > 0 ? receipt.imageWidth / receipt.imageHeight : 1 },
+          ]}
+          resizeMode="contain"
+        />
+      ) : null}
 
       <View style={styles.panel}>
         <Text style={styles.sectionEyebrow}>Scanner notes</Text>
@@ -243,7 +267,16 @@ export function ReportsScreen({
 
       {receipts.map((receipt) => (
         <View key={receipt.id} style={styles.reportCard}>
-          {receipt.imageUri ? <Image source={{ uri: receipt.imageUri }} style={styles.reportImage} /> : null}
+          {receipt.imageUri ? (
+            <Image
+              source={{ uri: receipt.imageUri }}
+              style={[
+                styles.reportImage,
+                { aspectRatio: receipt.imageWidth > 0 && receipt.imageHeight > 0 ? receipt.imageWidth / receipt.imageHeight : 1.6 },
+              ]}
+              resizeMode="contain"
+            />
+          ) : null}
           <View style={styles.reportBody}>
             <Text style={styles.receiptMerchant}>{receipt.merchantName}</Text>
             <Text style={styles.receiptMeta}>
@@ -372,7 +405,7 @@ const styles = StyleSheet.create({
     borderColor: palette.line,
   },
   uploadCard: {
-    backgroundColor: "#17231c",
+    backgroundColor: "#131715",
   },
   panel: {
     backgroundColor: palette.card,
@@ -520,9 +553,11 @@ const styles = StyleSheet.create({
   },
   receiptImage: {
     width: "100%",
-    height: 220,
     borderRadius: 24,
-    backgroundColor: "#202e26",
+    minHeight: 240,
+    backgroundColor: "#0b0e0c",
+    borderWidth: 1,
+    borderColor: palette.line,
   },
   itemCard: {
     backgroundColor: "#141f19",
@@ -640,8 +675,8 @@ const styles = StyleSheet.create({
   },
   reportImage: {
     width: "100%",
-    height: 180,
-    backgroundColor: "#1f2a23",
+    minHeight: 220,
+    backgroundColor: "#0b0e0c",
   },
   reportBody: {
     padding: 18,

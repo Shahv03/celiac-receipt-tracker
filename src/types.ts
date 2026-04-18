@@ -33,6 +33,8 @@ export type ReceiptRecord = {
   merchantName: string;
   purchaseDate: string;
   imageUri: string;
+  imageWidth: number;
+  imageHeight: number;
   source: ReceiptSource;
   status: "needs_review" | "finalized";
   items: ReceiptItem[];
