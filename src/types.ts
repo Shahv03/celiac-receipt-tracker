@@ -2,6 +2,7 @@ export type ScreenName = "dashboard" | "upload" | "receipt" | "reports" | "setti
 
 export type MatchMethod = "ai" | "catalog" | "manual";
 export type ReceiptSource = "library" | "camera";
+export type SupportedMerchant = "Target" | "Whole Foods" | "Trader Joe's";
 
 export type ReceiptItem = {
   id: string;

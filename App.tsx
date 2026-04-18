@@ -23,7 +23,7 @@ import {
   restartReceiptReview,
 } from "./src/services/receiptProcessor";
 import { loadAppState, saveAppState } from "./src/services/storage";
-import { AppState, ReceiptRecord, ReceiptSource, ScreenName } from "./src/types";
+import { AppState, ReceiptRecord, ReceiptSource, ScreenName, SupportedMerchant } from "./src/types";
 import { palette } from "./src/theme";
 import { formatCurrency } from "./src/utils/currency";
 
@@ -119,11 +119,13 @@ export default function App() {
     setIsUploading(true);
     try {
       const asset = result.assets[0];
+      const merchantHint = await confirmMerchantForImport();
       const createdReceipt = await createReceiptFromImage(
         asset.uri,
         source,
         asset.width ?? 1080,
-        asset.height ?? 1920
+        asset.height ?? 1920,
+        merchantHint
       );
       setState((currentState) => ({
         ...currentState,
@@ -181,7 +183,7 @@ export default function App() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="light" />
       <LinearGradient
-        colors={["#08100c", palette.canvas, palette.forest]}
+        colors={["#0f1112", palette.canvas, "#171a1c"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.background}
@@ -298,10 +300,21 @@ function MenuButton({
   );
 }
 
+function confirmMerchantForImport(): Promise<SupportedMerchant | undefined> {
+  return new Promise((resolve) => {
+    Alert.alert("Which store is this receipt from?", "Choosing the store helps us match SKU numbers and compare the gluten counterpart at the same retailer.", [
+      { text: "Target", onPress: () => resolve("Target") },
+      { text: "Whole Foods", onPress: () => resolve("Whole Foods") },
+      { text: "Trader Joe's", onPress: () => resolve("Trader Joe's") },
+      { text: "Not sure", style: "cancel", onPress: () => resolve(undefined) },
+    ]);
+  });
+}
+
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#08100c",
+    backgroundColor: "#0d0f10",
   },
   background: {
     flex: 1,
@@ -389,13 +402,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   menuPanel: {
-    marginTop: 18,
+    position: "absolute",
+    top: 66,
+    right: 0,
+    zIndex: 20,
     backgroundColor: palette.cardElevated,
     borderRadius: 24,
     padding: 10,
     borderWidth: 1,
     borderColor: palette.line,
     gap: 8,
+    minWidth: 180,
+    shadowColor: palette.shadow,
+    shadowOpacity: 0.35,
+    shadowOffset: { width: 0, height: 14 },
+    shadowRadius: 18,
   },
   menuItem: {
     borderRadius: 16,

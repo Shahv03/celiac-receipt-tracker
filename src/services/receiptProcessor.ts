@@ -1,7 +1,7 @@
-import { ReceiptItem, ReceiptRecord, ReceiptSource } from "../types";
+import { ReceiptItem, ReceiptRecord, ReceiptSource, SupportedMerchant } from "../types";
 
 type ReceiptTemplate = {
-  merchantName: string;
+  merchantName: SupportedMerchant;
   purchaseDate: string;
   processingNotes: string[];
   items: Array<{
@@ -14,20 +14,19 @@ type ReceiptTemplate = {
     counterpartName: string;
     counterpartPriceCents: number;
     counterpartStore?: string;
-    priceSource: string;
     matchReason: string;
     matchMethod: ReceiptItem["matchMethod"];
   }>;
 };
 
-const receiptTemplates: ReceiptTemplate[] = [
-  {
+const receiptTemplates: Record<SupportedMerchant, ReceiptTemplate> = {
+  Target: {
     merchantName: "Target",
     purchaseDate: "2026-04-14",
     processingNotes: [
-      "SKU-first parsing used on every matched line item.",
+      "Store confirmed as Target before processing, so Target-specific SKU matching was used.",
       "Target gluten counterpart prices were preferred when the same category existed at Target.",
-      "Two lines still need human review because receipt abbreviations can hide flavor or size differences.",
+      "If a counterpart could not be traced to Target, the receipt should stay in review instead of being finalized blindly.",
     ],
     items: [
       seedTemplateItem("004131987 CANYON WH BREAD", "Canyon Bakehouse Heritage Bread", "004-13-1987", 699, true, 0.97, "Target sandwich bread", 329, "Target", "Matched by Target-style SKU and bread category.", "catalog"),
@@ -36,7 +35,7 @@ const receiptTemplates: ReceiptTemplate[] = [
       seedTemplateItem("284000111 BANANAS", "Bananas", "284-00-0111", 189, false, 0.99, "Bananas", 189, "Target", "Produce item kept as same-item baseline.", "manual"),
     ],
   },
-  {
+  "Whole Foods": {
     merchantName: "Whole Foods",
     purchaseDate: "2026-04-10",
     processingNotes: [
@@ -51,7 +50,7 @@ const receiptTemplates: ReceiptTemplate[] = [
       seedTemplateItem("413990112 STRWBRY 1LB", "Strawberries", "413-99-0112", 499, false, 0.99, "Strawberries", 499, "Whole Foods", "Produce line carried through unchanged.", "manual"),
     ],
   },
-  {
+  "Trader Joe's": {
     merchantName: "Trader Joe's",
     purchaseDate: "2026-04-08",
     processingNotes: [
@@ -66,18 +65,21 @@ const receiptTemplates: ReceiptTemplate[] = [
       seedTemplateItem("00984590 HASHBRNS", "Hashbrowns", "009-84-590", 329, false, 0.99, "Hashbrowns", 329, "Trader Joe's", "Same-item frozen reference.", "manual"),
     ],
   },
-];
+};
 
 export async function createReceiptFromImage(
   imageUri: string,
   source: ReceiptSource,
   imageWidth: number,
-  imageHeight: number
+  imageHeight: number,
+  merchantHint?: SupportedMerchant
 ): Promise<ReceiptRecord> {
   await wait(source === "camera" ? 900 : 650);
 
-  const template = receiptTemplates[Math.floor(Math.random() * receiptTemplates.length)];
-  const receipt = recalculateReceiptTotals({
+  const merchant = merchantHint ?? inferMerchantFromImageUri(imageUri);
+  const template = receiptTemplates[merchant];
+
+  return recalculateReceiptTotals({
     id: createId(),
     merchantName: template.merchantName,
     purchaseDate: template.purchaseDate,
@@ -91,6 +93,9 @@ export async function createReceiptFromImage(
       source === "camera"
         ? "Imported from the camera. Cropping and glare can reduce OCR confidence, so SKU matches matter even more."
         : "Imported from a screenshot. Digital screenshots usually preserve SKU detail better than photos.",
+      merchantHint
+        ? `Store confirmed by the user as ${merchantHint} before parsing.`
+        : `Store inferred as ${merchant} from the current upload hint. Please confirm during review if that looks wrong.`,
       ...template.processingNotes,
     ],
     items: template.items.map((item) => ({
@@ -104,7 +109,7 @@ export async function createReceiptFromImage(
       counterpartName: item.counterpartName,
       counterpartPriceCents: item.counterpartPriceCents,
       counterpartStore: item.counterpartStore,
-      priceSource: item.priceSource,
+      priceSource: `${item.counterpartStore ?? template.merchantName} shelf comparison`,
       matchReason: item.matchReason,
       matchMethod: item.matchMethod,
       userApproved: false,
@@ -116,16 +121,36 @@ export async function createReceiptFromImage(
       approvedItemCount: 0,
     },
   });
+}
 
-  return receipt;
+export function inferMerchantFromImageUri(imageUri: string): SupportedMerchant {
+  const normalized = imageUri.toLowerCase();
+
+  if (normalized.includes("target")) {
+    return "Target";
+  }
+  if (normalized.includes("whole") || normalized.includes("wf")) {
+    return "Whole Foods";
+  }
+  if (normalized.includes("trader") || normalized.includes("tj")) {
+    return "Trader Joe's";
+  }
+
+  return "Target";
 }
 
 export function recalculateReceiptTotals(receipt: ReceiptRecord): ReceiptRecord {
-  const approvedItems = receipt.items.filter((item) => item.glutenFree && item.userApproved);
-  const estimatedItems = receipt.items.filter((item) => item.glutenFree);
+  const items = Array.isArray(receipt.items) ? receipt.items : [];
+  const approvedItems = items.filter((item) => item.glutenFree && item.userApproved);
+  const estimatedItems = items.filter((item) => item.glutenFree);
 
   return {
     ...receipt,
+    items,
+    processingNotes: Array.isArray(receipt.processingNotes) ? receipt.processingNotes : [],
+    reviewVersion: typeof receipt.reviewVersion === "number" && receipt.reviewVersion > 0 ? receipt.reviewVersion : 1,
+    imageWidth: typeof receipt.imageWidth === "number" && receipt.imageWidth > 0 ? receipt.imageWidth : 1080,
+    imageHeight: typeof receipt.imageHeight === "number" && receipt.imageHeight > 0 ? receipt.imageHeight : 1920,
     status: approvedItems.length > 0 ? "finalized" : "needs_review",
     summary: {
       approvedExtraSpendCents: approvedItems.reduce((sum, item) => sum + extraCost(item), 0),
@@ -177,7 +202,6 @@ function seedTemplateItem(
     counterpartName,
     counterpartPriceCents,
     counterpartStore,
-    priceSource: `${counterpartStore} shelf comparison`,
     matchReason,
     matchMethod,
   };
